@@ -59,7 +59,7 @@ describe("loadEnv", () => {
     expect(env.webhookRetryBaseMs).toBe(1000);
     expect(env.recordingRequired).toBe(false);
     expect(env.reconnectMaxRetries).toBe(3);
-    expect(env.participantAbsenceGraceMs).toBe(15_000);
+    expect(env.participantAbsenceGraceMs).toBe(60_000);
     expect(env.recoveryMaxTurns).toBe(24);
     expect(env.recoveryMaxChars).toBe(24_000);
     expect(env.monitoringPort).toBe(8080);
