@@ -43,7 +43,7 @@ function watch(room: FakeRoom, overrides: Partial<Parameters<typeof watchIntervi
     room: room as unknown as Pick<Room, "remoteParticipants" | "on" | "off">,
     durationMinutes: 30,
     candidateIdentity,
-    absenceGraceMs: 15_000,
+    absenceGraceMs: 60_000,
     ...overrides,
   });
 }
@@ -120,7 +120,7 @@ describe("watchInterviewEnd", () => {
     const ended = watch(room);
 
     room.disconnectParticipant(candidateIdentity, DisconnectReason.CLIENT_INITIATED);
-    await vi.advanceTimersByTimeAsync(14_999);
+    await vi.advanceTimersByTimeAsync(59_999);
     expect(await isPending(ended)).toBe(true);
 
     await vi.advanceTimersByTimeAsync(1);
@@ -128,7 +128,7 @@ describe("watchInterviewEnd", () => {
     await expect(ended).resolves.toEqual({
       kind: "candidate_absent",
       participantIdentity: candidateIdentity,
-      absenceGraceMs: 15_000,
+      absenceGraceMs: 60_000,
       disconnectReason: "CLIENT_INITIATED",
       disconnectReasonCode: DisconnectReason.CLIENT_INITIATED,
     });
@@ -140,9 +140,9 @@ describe("watchInterviewEnd", () => {
     const ended = watch(room);
 
     room.disconnectParticipant(candidateIdentity, DisconnectReason.DUPLICATE_IDENTITY);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(45_000);
     room.connectParticipant(candidateIdentity);
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(15_000);
 
     expect(await isPending(ended)).toBe(true);
   });
@@ -154,7 +154,7 @@ describe("watchInterviewEnd", () => {
     const ended = watch(room);
 
     room.disconnectParticipant("EG_hkjYVzNg242e", DisconnectReason.CONNECTION_TIMEOUT);
-    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.advanceTimersByTimeAsync(60_000);
 
     expect(await isPending(ended)).toBe(true);
   });
