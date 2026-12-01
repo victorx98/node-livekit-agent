@@ -18,7 +18,7 @@ export function buildOpenAITurnDetection(rt: RealtimeTuning): TurnDetection {
   }
   return {
     type: "semantic_vad",
-    eagerness: "medium",
+    eagerness: "low",
     create_response: true,
     interrupt_response: rt.interrupt_response,
   };

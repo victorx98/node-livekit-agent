@@ -71,7 +71,7 @@ describe("buildOpenAITurnDetection (§11)", () => {
     });
     expect(td).toMatchObject({
       type: "semantic_vad",
-      eagerness: "medium",
+      eagerness: "low",
       create_response: true,
       interrupt_response: true,
     });

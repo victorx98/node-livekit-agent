@@ -305,7 +305,7 @@ export function resolveJobConfig(rawMetadata: unknown, jobId: string): ResolvedJ
     realtime: {
       turn_detection:
         (envStr(env.TURN_DETECTION) as "semantic_vad" | "server_vad" | undefined) ?? "semantic_vad",
-      silence_duration_ms: Number(envStr(env.SILENCE_DURATION_MS) ?? 700),
+      silence_duration_ms: Number(envStr(env.SILENCE_DURATION_MS) ?? 1100),
       interrupt_response: envStr(env.INTERRUPT_RESPONSE) !== "false",
       thinking_level:
         (envStr(env.THINKING_LEVEL) as "minimal" | "low" | "medium" | "high" | undefined) ??

@@ -100,10 +100,10 @@ describe("realtime provider registry", () => {
     // injected into the provider.
     expect(googleOptions(model).language).toBeUndefined();
     // End-of-speech detection is configured (otherwise Gemini lags by tens of
-    // seconds). silenceDurationMs comes from cfg.realtime (default 700).
+    // seconds). silenceDurationMs comes from cfg.realtime (default 1100).
     expect(
       googleOptions(model).realtimeInputConfig?.automaticActivityDetection?.silenceDurationMs,
-    ).toBe(700);
+    ).toBe(1100);
     expect(googleOptions(model).realtimeInputConfig?.activityHandling).toBe(
       "START_OF_ACTIVITY_INTERRUPTS",
     );
