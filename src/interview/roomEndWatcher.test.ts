@@ -3,6 +3,8 @@ import { DisconnectReason, RoomEvent, type RemoteParticipant, type Room } from "
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   candidateIdentityFromParticipantId,
+  interviewDeadlineMs,
+  followUpTimeBudget,
   watchInterviewEnd,
   type InterviewEndReason,
 } from "./roomEndWatcher.js";
@@ -42,6 +44,7 @@ function watch(room: FakeRoom, overrides: Partial<Parameters<typeof watchIntervi
   return watchInterviewEnd({
     room: room as unknown as Pick<Room, "remoteParticipants" | "on" | "off">,
     durationMinutes: 30,
+    deadlineMs: interviewDeadlineMs(overrides.durationMinutes ?? 30),
     candidateIdentity,
     absenceGraceMs: 60_000,
     ...overrides,
@@ -67,6 +70,17 @@ describe("watchInterviewEnd", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("uses the shared hard deadline and stops probes exactly at the configured reserve", () => {
+    const deadline = interviewDeadlineMs(90);
+    expect(followUpTimeBudget(deadline, 45).remainingSeconds).toBe(3600);
+    vi.setSystemTime(deadline - 45_001);
+    expect(followUpTimeBudget(deadline, 45).allowFollowUp).toBe(true);
+    vi.setSystemTime(deadline - 45_000);
+    expect(followUpTimeBudget(deadline, 45).allowFollowUp).toBe(false);
+    vi.setSystemTime(deadline + 1);
+    expect(followUpTimeBudget(deadline, 45)).toEqual({ remainingSeconds: 0, allowFollowUp: false });
   });
 
   it("resolves when the duration ceiling is reached", async () => {
