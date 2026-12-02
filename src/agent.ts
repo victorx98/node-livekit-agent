@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { defineAgent, voice, type JobContext, type JobProcess } from "@livekit/agents";
+import { defineAgent, llm, voice, type JobContext, type JobProcess } from "@livekit/agents";
 import { resolveJobConfig } from "./config/resolveConfig.js";
 import { extractJobMetadata } from "./config/metadata.js";
 import { loadEnv } from "./config/env.js";
@@ -14,6 +14,8 @@ import { buildSessionSeed, type RecoveryTranscriptTurn } from "./interview/resee
 import { loadRecoverySource } from "./interview/recoverySource.js";
 import {
   candidateIdentityFromParticipantId,
+  followUpTimeBudget,
+  interviewDeadlineMs,
   watchInterviewEnd,
   type InterviewEndReason,
 } from "./interview/roomEndWatcher.js";
@@ -245,7 +247,9 @@ export default defineAgent({
       let interviewEndReason: InterviewEndReason | undefined;
       // One promise bounds the whole interview (room end or duration cap),
       // independent of how many realtime sessions are spun up by reconnects.
+      const deadlineMs = interviewDeadlineMs(cfg.duration_minutes);
       const interviewEnded = watchInterviewEnd({
+        deadlineMs,
         room: ctx.room,
         durationMinutes: cfg.duration_minutes,
         candidateIdentity,
@@ -271,6 +275,14 @@ export default defineAgent({
         });
         const agent = new voice.Agent({
           instructions,
+          ...(instructions.includes("checkFollowUpTime") && {
+            tools: {
+              checkFollowUpTime: llm.tool({
+                description: "Check the remaining session time before starting a follow-up or cue.",
+                execute: async () => followUpTimeBudget(deadlineMs, env.followUpReserveSeconds ?? 0),
+              }),
+            },
+          }),
           ...(seed.chatCtx ? { chatCtx: seed.chatCtx } : {}),
         });
         const session = new voice.AgentSession({

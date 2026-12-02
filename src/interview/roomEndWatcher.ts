@@ -27,6 +27,7 @@ export type InterviewEndReason =
 export interface WatchInterviewEndOptions {
   room: Pick<Room, "remoteParticipants" | "on" | "off">;
   durationMinutes: number;
+  deadlineMs: number;
   candidateIdentity: string;
   absenceGraceMs: number;
   log?: Pick<Logger, "info">;
@@ -36,17 +37,26 @@ export function candidateIdentityFromParticipantId(participantId: string): strin
   return `student-${participantId}`;
 }
 
+export function interviewDeadlineMs(durationMinutes: number): number {
+  return Date.now() + Math.min(durationMinutes, 60) * 60_000;
+}
+
+export function followUpTimeBudget(deadlineMs: number, reserveSeconds: number) {
+  const remainingMs = Math.max(0, deadlineMs - Date.now());
+  return {
+    remainingSeconds: Math.ceil(remainingMs / 1000),
+    allowFollowUp: remainingMs > reserveSeconds * 1000,
+  };
+}
+
 export function watchInterviewEnd({
   room,
   durationMinutes,
+  deadlineMs,
   candidateIdentity,
   absenceGraceMs,
   log,
 }: WatchInterviewEndOptions): Promise<InterviewEndReason> {
-  // Ceiling 60: the longest bookable interview type is 60 minutes; the old
-  // 59 clamp silently cut a 60-minute session short by a minute.
-  const maxMs = Math.min(durationMinutes, 60) * 60_000;
-
   return new Promise<InterviewEndReason>((resolve) => {
     let settled = false;
     let candidateAbsenceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -70,7 +80,7 @@ export function watchInterviewEnd({
 
     const durationTimer = setTimeout(() => {
       finish({ kind: "duration_timeout", durationMinutes });
-    }, maxMs);
+    }, Math.max(0, deadlineMs - Date.now()));
 
     const onRoomDisconnected = (reason?: DisconnectReason): void => {
       finish({

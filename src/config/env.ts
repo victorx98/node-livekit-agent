@@ -34,6 +34,7 @@ export interface Env {
 
   // reconnect/reseed (§13)
   reconnectMaxRetries: number;
+  followUpReserveSeconds?: number;
   participantAbsenceGraceMs: number;
   recoveryMaxTurns: number;
   recoveryMaxChars: number;
@@ -135,6 +136,9 @@ export function loadEnv(source: EnvSource = process.env): Env {
     if (!valid) throw new Error("AI_USAGE_URL must be an HTTP(S) URL without credentials");
   }
   return {
+    followUpReserveSeconds: str(source, "FOLLOW_UP_RESERVE_SECONDS") === undefined
+      ? undefined
+      : positiveIntOr(source, "FOLLOW_UP_RESERVE_SECONDS", 0),
     aiUsageUrl,
     aiUsageServiceToken,
     aiUsageEnvironment: str(source, "AI_USAGE_ENVIRONMENT") ?? "production",

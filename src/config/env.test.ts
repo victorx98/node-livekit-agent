@@ -18,6 +18,7 @@ describe("loadEnv", () => {
       RECORDING_REQUIRED: "true",
       RECONNECT_MAX_RETRIES: "4",
       PARTICIPANT_ABSENCE_GRACE_MS: "20000",
+      FOLLOW_UP_RESERVE_SECONDS: "45",
       RECOVERY_MAX_TURNS: "30",
       RECOVERY_MAX_CHARS: "30000",
       MONITORING_PORT: "9090",
@@ -38,6 +39,7 @@ describe("loadEnv", () => {
     expect(env.recordingRequired).toBe(true);
     expect(env.reconnectMaxRetries).toBe(4);
     expect(env.participantAbsenceGraceMs).toBe(20000);
+    expect(env.followUpReserveSeconds).toBe(45);
     expect(env.recoveryMaxTurns).toBe(30);
     expect(env.recoveryMaxChars).toBe(30000);
     expect(env.monitoringPort).toBe(9090);
