@@ -11,6 +11,7 @@ import {
 import { createInitialState, appendTurn, type InterviewState } from "./interview/interviewState.js";
 import { chatRoleToTranscriptRole } from "./interview/transcriptStore.js";
 import { buildSessionSeed, type RecoveryTranscriptTurn } from "./interview/reseed.js";
+import { createOpeningReminder } from "./interview/openingReminder.js";
 import { loadRecoverySource } from "./interview/recoverySource.js";
 import {
   candidateIdentityFromParticipantId,
@@ -292,6 +293,39 @@ export default defineAgent({
           // drop the response to any answer longer than ~10s (§8.3).
           forwardAudioIdleTimeout: env.forwardAudioIdleTimeoutMs,
         });
+        let reminderSpeech: ReturnType<typeof session.generateReply> | undefined;
+        const openingReminder = createOpeningReminder(async () => {
+          log.info({ event: "opening_reminder" }, "candidate silent after greeting");
+          try {
+            const reply = session.generateReply({
+              instructions:
+                "The candidate has been silent for about ten seconds. Perform the opening check-in specified in your system instructions, then wait for the candidate. Do not ask the first interview question yet.",
+            });
+            reminderSpeech = reply;
+            await reply.waitForPlayout();
+          } catch (err) {
+            log.warn({ err }, "opening reminder failed");
+          } finally {
+            reminderSpeech = undefined;
+          }
+        });
+        const stopOpeningReminder = () => {
+          openingReminder.candidateSpoke();
+          if (reminderSpeech) {
+            try {
+              reminderSpeech.interrupt();
+            } catch (err) {
+              log.warn({ err }, "could not interrupt opening reminder");
+            }
+          }
+        };
+        session.on(voice.AgentSessionEventTypes.UserStateChanged, (ev) => {
+          if (ev.newState === "speaking") openingReminder.candidateSpeaking();
+          if (ev.newState === "listening") openingReminder.candidateListening();
+        });
+        session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (ev) => {
+          if (ev.isFinal && ev.transcript.trim()) stopOpeningReminder();
+        });
         const connectionId = randomUUID();
         session.on(voice.AgentSessionEventTypes.MetricsCollected, (event) => {
           if (event.metrics.type !== "realtime_model_metrics" || !env.aiUsageUrl || !env.aiUsageServiceToken) return;
@@ -323,6 +357,9 @@ export default defineAgent({
           if (item.type !== "message") return;
           const text = item.textContent;
           if (!text) return;
+          if (item.role === "user" && text.trim() && text.trim() !== ".") {
+            stopOpeningReminder();
+          }
           enqueueWrite(() => persistTurn(item.role, text, new Date(ev.createdAt).toISOString()));
         });
 
@@ -333,6 +370,7 @@ export default defineAgent({
           resolveClosed = resolve;
         });
         session.on(voice.AgentSessionEventTypes.Close, (ev) => {
+          openingReminder.close();
           resolveClosed(
             ev.reason === voice.CloseReason.ERROR
               ? { kind: "failed", error: ev.error }
@@ -366,6 +404,7 @@ export default defineAgent({
               ctx
                 .waitForParticipant()
                 .then(async () => {
+                  if (!isReseed) openingReminder.candidateJoined();
                   if (!providerCapabilities.supportsProgrammaticGreeting) {
                     log.info(
                       {
@@ -380,9 +419,10 @@ export default defineAgent({
                   const opener = isReseed
                     ? "Continue the interview from where you left off; do not restart or re-introduce yourself."
                     : cfg.greeting_prompt;
-                  await session.generateReply({ instructions: opener });
+                  const greeting = session.generateReply({ instructions: opener });
+                  await greeting.waitForPlayout();
                 })
-                .catch((err: unknown) => log.warn({ err }, "no candidate joined to greet"));
+                .catch((err: unknown) => log.warn({ err }, "opening greeting failed"));
             }
           },
           // Resolve on whichever happens first: the whole interview ending, or

@@ -172,6 +172,17 @@ describe("realtime provider registry", () => {
       nativeRecovery: "session_resumption",
       supportsProgrammaticGreeting: false,
     });
+
+    googleCfg.model = "gemini-4-live";
+    expect(
+      getRealtimeProvider(googleCfg.model_provider).capabilities({
+        cfg: googleCfg,
+        env: baseEnv,
+      }),
+    ).toEqual({
+      nativeRecovery: "session_resumption",
+      supportsProgrammaticGreeting: true,
+    });
   });
 
   it("allows Gemini long durations when Google auth is valid", () => {
